@@ -1,0 +1,91 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Serverless AWS DevOps Job Alert System
+
+Parameters:
+  LambdaS3Bucket:
+    Type: String
+    Description: S3 bucket containing Lambda deployment package
+
+  LambdaS3Key:
+    Type: String
+    Description: S3 key for Lambda zip file
+
+  SenderEmail:
+    Type: String
+    Default: gweh.david@yahoo.com
+
+  ReceiverEmail:
+    Type: String
+    Default: gweh.david@yahoo.com
+
+Resources:
+
+  JobAlertLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: job-alert-lambda-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+      Policies:
+        - PolicyName: AllowSESSend
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ses:SendEmail
+                  - ses:SendRawEmail
+                Resource: "*"
+
+  JobAlertLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: aws-devops-job-alert
+      Runtime: python3.9
+      Handler: lambda_function.lambda_handler
+      Role: !GetAtt JobAlertLambdaRole.Arn
+      Timeout: 60
+      MemorySize: 256
+      Environment:
+        Variables:
+          EMAIL_SENDER: !Ref SenderEmail
+          EMAIL_RECEIVER: !Ref ReceiverEmail
+      Code:
+        S3Bucket: !Ref LambdaS3Bucket
+        S3Key: !Ref LambdaS3Key
+
+  JobAlertScheduleRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: daily-job-alert-rule
+      ScheduleExpression: cron(0 8 * * ? *)
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt JobAlertLambda.Arn
+          Id: JobAlertLambdaTarget
+
+  PermissionForEventsToInvokeLambda:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref JobAlertLambda
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt JobAlertScheduleRule.Arn
+
+Outputs:
+  LambdaFunctionName:
+    Description: Lambda Function Name
+    Value: !Ref JobAlertLambda
+
+  ScheduleRule:
+    Description: EventBridge Schedule Rule
+    Value: !Ref JobAlertScheduleRule

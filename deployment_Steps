@@ -1,0 +1,103 @@
+mkdir package
+cd package
+pip install feedparser -t .
+cp ../lambda_function.py .
+zip -r ../lambda_job_alert.zip .
+
+Zip and deploy
+
+
+
+
+
+---
+
+### 3️⃣ Create AWS Lambda Function
+
+- Runtime: Python 3.9+
+- Upload `lambda_job_alert.zip`
+- Set handler: `lambda_function.lambda_handler`
+- Attach IAM role with SES permissions
+
+---
+
+### 4️⃣ Configure Amazon SES
+
+- Verify sender email address
+- (If in sandbox mode) Verify recipient email
+- Move SES out of sandbox for production usage
+
+---
+
+### 5️⃣ Create CloudWatch Scheduled Rule
+
+Example cron expression (Daily at 8 AM UTC):
+
+
+
+
+Attach rule to Lambda function.
+
+---
+
+## IAM Permissions Required
+
+Example IAM policy for Lambda:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": [
+    "ses:SendEmail",
+    "ses:SendRawEmail"
+  ],
+  "Resource": "*"
+}
+
+
+
+🎯 Why This Project Matters
+
+This project showcases:
+
+Serverless architecture design
+
+Event-driven automation
+
+Cloud-native development
+
+AWS security best practices
+
+Real-world DevOps automation skills
+
+Perfect for demonstrating AWS DevOps Engineer capabilities.
+
+
+
+Cost Consideration
+
+This project runs entirely on AWS Free Tier:
+
+Lambda: 1M free requests/month
+
+SES: Free for emails sent from EC2/Lambda (within limits)
+
+CloudWatch Events: Minimal cost
+
+Estimated cost: Near $0 for low usage.
+
+
+What You Must Upload to S3:
+
+lambda_job_alert.zip
+
+
+Deploy CloudFormation Stack
+
+aws cloudformation deploy \
+  --template-file template.yaml \
+  --stack-name job-alert-stack \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides \
+    LambdaS3Bucket=your-bucket-name \
+    LambdaS3Key=lambda_job_alert.zip
